@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Bir gecə</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Jost:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#ece6d8;
+    --muted:rgba(236,230,216,.5);
+    --gold:#d9c7a0;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden}
+  body{
+    background:radial-gradient(ellipse 120% 80% at 50% 115%, #12203d 0%, #070b18 55%, #04060d 100%);
+    color:var(--ink);
+    font-family:"Cormorant Garamond",Georgia,serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  canvas#sky{position:fixed;inset:0;display:block;z-index:1}
+
+  /* Giriş ekranı */
+  #intro{
+    position:fixed;inset:0;z-index:5;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:26px;text-align:center;padding:24px;
+    transition:opacity 1.6s ease, visibility 1.6s;
+  }
+  #intro.hide{opacity:0;visibility:hidden}
+  .kicker{
+    font-family:Jost,sans-serif;font-weight:300;font-size:11px;
+    letter-spacing:.42em;text-transform:uppercase;color:var(--muted);
+  }
+  #intro h1{
+    font-weight:300;font-style:italic;
+    font-size:clamp(28px,5vw,46px);letter-spacing:.01em;
+  }
+  #go{
+    font-family:Jost,sans-serif;font-weight:300;font-size:12px;
+    letter-spacing:.38em;text-transform:uppercase;color:var(--ink);
+    background:none;border:1px solid rgba(236,230,216,.28);
+    padding:14px 30px 14px 34px;border-radius:999px;cursor:pointer;
+    transition:border-color .4s, color .4s, letter-spacing .4s, opacity .4s;
+  }
+  #go:hover{border-color:var(--gold);color:var(--gold);letter-spacing:.44em}
+  #go:disabled{opacity:.3;cursor:default}
+  .hint{font-family:Jost,sans-serif;font-weight:300;font-size:10.5px;letter-spacing:.25em;color:var(--muted)}
+
+  /* Mesaj */
+  #msg{
+    position:fixed;left:0;right:0;z-index:3;
+    text-align:center;padding:0 24px;pointer-events:none;
+  }
+  #msg .line{
+    font-weight:300;font-style:italic;
+    font-size:clamp(19px,2.6vw,27px);line-height:1.55;
+    opacity:0;transform:translateY(8px);filter:blur(4px);
+    transition:opacity 2s ease, transform 2s ease, filter 2s ease;
+  }
+  #msg .sig{
+    margin-top:18px;font-size:19px;color:var(--gold);
+    opacity:0;transition:opacity 2s ease;
+  }
+
+  /* Alt hissə: tarix, yer, koordinat */
+  #meta{
+    position:fixed;left:0;right:0;bottom:max(28px,5vh);z-index:3;
+    text-align:center;pointer-events:none;
+    font-family:Jost,sans-serif;font-weight:300;font-size:10.5px;
+    letter-spacing:.36em;text-transform:uppercase;color:var(--muted);
+    opacity:0;transition:opacity 2.5s ease;
+  }
+  #meta .rule{display:block;width:40px;height:1px;background:rgba(217,199,160,.45);margin:0 auto 14px}
+  #meta .row{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;padding:0 20px}
+
+  .show{opacity:1 !important;transform:none !important;filter:none !important}
+
+  /* Səs düyməsi */
+  #snd{
+    position:fixed;top:18px;right:18px;z-index:6;
+    font-family:Jost,sans-serif;font-weight:300;font-size:10px;letter-spacing:.3em;
+    text-transform:uppercase;color:var(--muted);
+    background:none;border:none;padding:8px;cursor:pointer;
+    opacity:0;pointer-events:none;transition:opacity 1.5s ease, color .3s;
+  }
+  #snd.on{opacity:1;pointer-events:auto}
+  #snd:hover{color:var(--gold)}
+
+  /* YouTube pleyeri gizli */
+  #ytwrap{position:fixed;left:0;bottom:0;width:200px;height:120px;opacity:0;pointer-events:none;z-index:0}
+</style>
+</head>
+<body>
+
+<canvas id="sky"></canvas>
+
+<section id="intro">
+  <div class="kicker" id="introDate"></div>
+  <h1>Bir dəqiqə səmaya bax.</h1>
+  <button id="go" disabled>Başla</button>
+  <div class="hint">səsi aç</div>
+</section>
+
+<main id="msg"></main>
+
+<footer id="meta">
+  <span class="rule"></span>
+  <div class="row" id="metaRow"></div>
+</footer>
+
+<button id="snd" aria-label="Musiqi">Səs · açıq</button>
+
+<div id="ytwrap"><div id="yt"></div></div>
+
+<script>
+/* =========================================================
+   BURADAN DƏYİŞ
+   ========================================================= */
+const CONFIG = {
+  name: "ƏSLİ",                         // onun adı (böyük hərflə daha gözəl görünür)
+  date: "4 İyun 2026",               // tanış olduğunuz gün
+  place: "Bakı",                        // harada
+  coords: "40.4093° N · 49.8671° E",    // o yerin koordinatları (Google Maps-dən)
+  lines: [
+    "Bu ulduzlar o gecə də burada idi.",
+    "Sadəcə mən onlara yox, sənə baxırdım."
+  ],
+  signature: "— M.",
+  youtubeId: "JGwWNGJdvx8",             // Ed Sheeran – Shape of You
+  youtubeStart: 0,                      // mahnı neçənci saniyədən başlasın
+  audioFile: ""                         // öz mp3 faylın varsa: "music.mp3" (YouTube əvəzinə işləyir)
+};
+/* ========================================================= */
+
+const cvs = document.getElementById('sky');
+const ctx = cvs.getContext('2d');
+const intro = document.getElementById('intro');
+const goBtn = document.getElementById('go');
+const sndBtn = document.getElementById('snd');
+const msg = document.getElementById('msg');
+const meta = document.getElementById('meta');
+
+let W = 0, H = 0, DPR = 1;
+let field = [], cons = [], edges = [], shooters = [];
+let phase = 'idle', t0 = 0, layout = null, nextShoot = 0;
+
+const FORM_DELAY = 900;   // ulduzlar hərəkətə başlamazdan əvvəl
+const STAGGER    = 1400;  // ulduzların başlanğıc fərqi
+const FORM_DUR   = 3600;  // hər ulduzun yerinə çatma müddəti
+const LINES_DUR  = 2600;  // xətlərin çəkilmə müddəti
+const FORM_END   = FORM_DELAY + STAGGER + FORM_DUR;
+
+/* ---------- Mətnləri doldur ---------- */
+document.getElementById('introDate').textContent = CONFIG.date;
+CONFIG.lines.forEach(l => {
+  const p = document.createElement('p');
+  p.className = 'line';
+  p.textContent = l;
+  msg.appendChild(p);
+});
+const sig = document.createElement('p');
+sig.className = 'sig';
+sig.textContent = CONFIG.signature;
+msg.appendChild(sig);
+document.getElementById('metaRow').innerHTML =
+  [CONFIG.date, CONFIG.place, CONFIG.coords].map(s => `<span>${s}</span>`).join('');
+
+/* ---------- Ulduz parıltısı (sprite) ---------- */
+const sprite = (() => {
+  const s = document.createElement('canvas');
+  s.width = s.height = 64;
+  const g = s.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0,    'rgba(255,251,240,1)');
+  gr.addColorStop(0.12, 'rgba(255,246,225,.85)');
+  gr.addColorStop(0.35, 'rgba(217,199,160,.22)');
+  gr.addColorStop(1,    'rgba(217,199,160,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  return s;
+})();
+
+/* ---------- Köməkçilər ---------- */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ---------- Ölçü ---------- */
+function resize() {
+  const nw = innerWidth, nh = innerHeight;
+  // Telefonda ünvan sətri gizlənəndə/görünəndə yalnız hündürlük bir az dəyişir —
+  // belə halda animasiyanı sıfırlamırıq ki, ulduzlar sıçramasın.
+  const minor = W && nw === W && Math.abs(nh - H) < 160;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = nw; H = nh;
+  cvs.width = W * DPR; cvs.height = H * DPR;
+  cvs.style.width = W + 'px'; cvs.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (minor) return;
+  makeField();
+  if (phase !== 'idle') buildConstellation(true);
+}
+
+function makeField() {
+  const n = Math.round(W * H / 2400);
+  field = Array.from({ length: n }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: Math.pow(Math.random(), 3) * 1.4 + 0.3,
+    a: 0.15 + Math.random() * 0.65,
+    ph: Math.random() * Math.PI * 2,
+    sp: 0.4 + Math.random() * 1.6
+  }));
+}
+
+/* ---------- Addan bürc yarat ---------- */
+function buildConstellation(snap) {
+  const name = CONFIG.name.trim();
+  if (!name) return;
+
+  const off = document.createElement('canvas');
+  off.width = W; off.height = H;
+  const o = off.getContext('2d', { willReadFrequently: true });
+
+  const font = s => `600 ${s}px "Cormorant Garamond", Georgia, serif`;
+  let fs = Math.min(H * 0.22, 240);
+  const setFont = () => {
+    o.font = font(fs);
+    if ('letterSpacing' in o) o.letterSpacing = (fs * 0.08) + 'px';
+  };
+  setFont();
+  const maxW = W * 0.86;
+  const tw = o.measureText(name).width;
+  if (tw > maxW) { fs *= maxW / tw; setFont(); }
+
+  const cy = H * 0.40;
+  o.textAlign = 'center';
+  o.textBaseline = 'middle';
+  o.fillStyle = '#fff';
+  o.fillText(name, W / 2, cy);
+
+  const img = o.getImageData(0, 0, W, H).data;
+  const alphaAt = (x, y) => {
+    x |= 0; y |= 0;
+    if (x < 0 || y < 0 || x >= W || y >= H) return 0;
+    return img[(y * W + x) * 4 + 3];
+  };
+
+  // hərflərin içindən nöqtələr götür
+  const step = Math.max(2, Math.round(fs / 40));
+  const pts = [];
+  for (let y = 0; y < H; y += step)
+    for (let x = 0; x < W; x += step)
+      if (alphaAt(x, y) > 150) pts.push({ x, y });
+  shuffle(pts);
+
+  // bir-birinə çox yaxın olmasınlar
+  const minD = Math.max(7, fs / 10);
+  const kept = [];
+  for (const p of pts) {
+    let ok = true;
+    for (const q of kept) {
+      const dx = p.x - q.x, dy = p.y - q.y;
+      if (dx * dx + dy * dy < minD * minD) { ok = false; break; }
+    }
+    if (ok) kept.push(p);
+  }
+  if (!kept.length) return;
+
+  // qonşu ulduzları xətlərlə birləşdir (yalnız hərfin içində qalan xətlər)
+  const E = new Map();
+  kept.forEach((p, i) => {
+    const near = [];
+    kept.forEach((q, j) => {
+      if (i === j) return;
+      const d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (d < minD * 1.75) near.push([d, j]);
+    });
+    near.sort((a, b) => a[0] - b[0]);
+    let c = 0;
+    for (const [, j] of near) {
+      if (c >= 2) break;
+      const q = kept[j];
+      let inside = true;
+      for (const t of [0.25, 0.5, 0.75]) {
+        if (alphaAt(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t) < 60) { inside = false; break; }
+      }
+      if (!inside) continue;
+      const a = Math.min(i, j), b = Math.max(i, j);
+      E.set(a + '-' + b, [a, b]);
+      c++;
+    }
+  });
+
+  let minX = Infinity, maxX = -Infinity;
+  kept.forEach(p => { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); });
+  edges = [...E.values()].map(([a, b]) => ({
+    a, b,
+    k: (Math.min(kept[a].x, kept[b].x) - minX) / Math.max(1, maxX - minX)
+  }));
+
+  cons = kept.map(p => {
+    const tx = p.x + (Math.random() - .5) * minD * 0.15;
+    const ty = p.y + (Math.random() - .5) * minD * 0.15;
+    const sx = snap ? tx : Math.random() * W;
+    const sy = snap ? ty : Math.random() * H;
+    return {
+      sx, sy, tx, ty, x: sx, y: sy,
+      r: 0.9 + Math.random() * 1.1,
+      delay: Math.random() * STAGGER,
+      ph: Math.random() * Math.PI * 2
+    };
+  });
+
+  layout = { cy, fs };
+  msg.style.top = (cy + fs * 0.62) + 'px';
+}
+
+/* ---------- Axan ulduz ---------- */
+function spawnShooter(now) {
+  const speed = 0.9 + Math.random() * 0.5; // px/ms
+  const ang = Math.PI * (0.78 + Math.random() * 0.1);
+  shooters.push({
+    x: W * (0.3 + Math.random() * 0.7),
+    y: H * Math.random() * 0.35,
+    vx: Math.cos(ang) * speed,
+    vy: Math.sin(ang) * speed,
+    born: now,
+    life: 900 + Math.random() * 500
+  });
+}
+
+/* ---------- Çəkiliş ---------- */
+function frame(now) {
+  ctx.clearRect(0, 0, W, H);
+  const t = now / 1000;
+
+  // fon ulduzları
+  ctx.fillStyle = '#f3eee2';
+  for (const s of field) {
+    s.x += 0.01;
+    if (s.x > W) s.x -= W;
+    const a = s.a * (0.65 + 0.35 * Math.sin(t * s.sp + s.ph));
+    if (s.r > 1.25) {
+      const size = s.r * 6;
+      ctx.globalAlpha = a * 0.9;
+      ctx.drawImage(sprite, s.x - size / 2, s.y - size / 2, size, size);
+    } else {
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (phase !== 'idle' && cons.length) {
+    const el = now - t0;
+
+    // yerinə doğru hərəkət
+    for (const c of cons) {
+      const p = clamp((el - FORM_DELAY - c.delay) / FORM_DUR, 0, 1);
+      const e = ease(p);
+      c.x = c.sx + (c.tx - c.sx) * e;
+      c.y = c.sy + (c.ty - c.sy) * e;
+    }
+
+    // xətlər (soldan sağa çəkilir)
+    const P = clamp((el - FORM_END + 300) / LINES_DUR, 0, 1);
+    if (P > 0) {
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(217,199,160,0.36)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      for (const ed of edges) {
+        const lp = clamp((P - ed.k * 0.6) / 0.4, 0, 1);
+        if (lp <= 0) continue;
+        const A = cons[ed.a], B = cons[ed.b];
+        ctx.moveTo(A.x, A.y);
+        ctx.lineTo(A.x + (B.x - A.x) * lp, A.y + (B.y - A.y) * lp);
+      }
+      ctx.stroke();
+    }
+
+    // bürcün ulduzları
+    for (const c of cons) {
+      const tw = 0.78 + 0.22 * Math.sin(t * 1.3 + c.ph);
+      const size = c.r * 9 * tw;
+      ctx.globalAlpha = 0.95;
+      ctx.drawImage(sprite, c.x - size / 2, c.y - size / 2, size, size);
+    }
+
+    // axan ulduzlar
+    if (el > FORM_END && now > nextShoot) {
+      spawnShooter(now);
+      nextShoot = now + 6000 + Math.random() * 9000;
+    }
+  }
+
+  shooters = shooters.filter(s => now - s.born < s.life);
+  for (const s of shooters) {
+    const age = now - s.born;
+    const k = age / s.life;
+    const hx = s.x + s.vx * age, hy = s.y + s.vy * age;
+    const len = 110;
+    const tx = hx - s.vx / Math.hypot(s.vx, s.vy) * len;
+    const ty = hy - s.vy / Math.hypot(s.vx, s.vy) * len;
+    const g = ctx.createLinearGradient(hx, hy, tx, ty);
+    const a = Math.sin(k * Math.PI) * 0.8;
+    g.addColorStop(0, `rgba(255,248,230,${a})`);
+    g.addColorStop(1, 'rgba(255,248,230,0)');
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+  }
+
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Musiqi ---------- */
+let ytPlayer = null, ytReady = false, wantPlay = false, playing = false, audioEl = null;
+
+if (CONFIG.audioFile) {
+  audioEl = new Audio(CONFIG.audioFile);
+  audioEl.loop = true;
+  audioEl.preload = 'auto';
+} else {
+  const tag = document.createElement('script');
+  tag.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(tag);
+  window.onYouTubeIframeAPIReady = () => {
+    ytPlayer = new YT.Player('yt', {
+      width: 200, height: 120,
+      videoId: CONFIG.youtubeId,
+      playerVars: {
+        autoplay: 0, controls: 0, disablekb: 1, playsinline: 1, rel: 0,
+        loop: 1, playlist: CONFIG.youtubeId, start: CONFIG.youtubeStart
+      },
+      events: {
+        onReady: () => { ytReady = true; if (wantPlay) playMusic(); }
+      }
+    });
+  };
+}
+
+function fadeVolume(setter, from, to, ms) {
+  const start = performance.now();
+  const tick = now => {
+    const p = clamp((now - start) / ms, 0, 1);
+    setter(from + (to - from) * p);
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function playMusic() {
+  playing = true;
+  updateSndBtn();
+  if (audioEl) {
+    audioEl.volume = 0;
+    audioEl.play().catch(() => {});
+    fadeVolume(v => audioEl.volume = v, 0, 0.7, 3000);
+  } else if (ytReady) {
+    ytPlayer.setVolume(0);
+    ytPlayer.playVideo();
+    fadeVolume(v => ytPlayer.setVolume(v), 0, 70, 3000);
+  } else {
+    wantPlay = true;
+  }
+}
+
+function pauseMusic() {
+  playing = false;
+  wantPlay = false;
+  updateSndBtn();
+  if (audioEl) audioEl.pause();
+  else if (ytReady) ytPlayer.pauseVideo();
+}
+
+function updateSndBtn() {
+  sndBtn.textContent = playing ? 'Səs · açıq' : 'Səs · bağlı';
+}
+
+sndBtn.addEventListener('click', () => playing ? pauseMusic() : playMusic());
+
+/* ---------- Başla ---------- */
+function start() {
+  intro.classList.add('hide');
+  playMusic();
+  sndBtn.classList.add('on');
+
+  buildConstellation(false);
+  phase = 'run';
+  t0 = performance.now();
+
+  const lines = msg.querySelectorAll('.line');
+  const base = FORM_END + LINES_DUR + 300;
+  lines.forEach((el, i) => setTimeout(() => el.classList.add('show'), base + i * 2300));
+  const after = base + lines.length * 2300;
+  setTimeout(() => sig.classList.add('show'), after + 500);
+  setTimeout(() => meta.classList.add('show'), after + 1700);
+}
+
+goBtn.addEventListener('click', start, { once: true });
+
+/* ---------- İşə sal ---------- */
+window.addEventListener('resize', resize);
+resize();
+requestAnimationFrame(frame);
+
+// şrift yüklənəndən sonra düyməni aktiv et (ad düzgün formada çıxsın deyə)
+const enable = () => { goBtn.disabled = false; };
+Promise.race([
+  document.fonts.load('600 100px "Cormorant Garamond"').then(() => document.fonts.ready),
+  new Promise(r => setTimeout(r, 3000))
+]).then(enable, enable);
+</script>
+</body>
+</html>
